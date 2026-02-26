@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fase Classificatória</title>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: linear-gradient(135deg,#111,#333);
+  color: white;
+  text-align: center;
+  padding: 20px;
+}
+.container {
+  background: #222;
+  padding: 20px;
+  border-radius: 15px;
+  max-width: 400px;
+  margin: auto;
+}
+button {
+  width: 100%;
+  padding: 10px;
+  margin: 5px 0;
+  border: none;
+  border-radius: 8px;
+  background: #00c896;
+  color: white;
+  font-weight: bold;
+}
+button:hover { background: #00a37a; }
+input {
+  padding: 8px;
+  width: 100%;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  border: none;
+}
+.timer { color: #00ffcc; margin-bottom: 10px; }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <h2>Fase Classificatória</h2>
+  <div class="timer">Tempo: <span id="tempo">60</span>s</div>
+  <input type="text" id="nome" placeholder="Seu nome">
+
+  <div id="quiz">
+    <h3 id="pergunta"></h3>
+    <div id="opcoes"></div>
+  </div>
+
+  <h3>🏆 Top 5</h3>
+  <ul id="ranking"></ul>
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getFirestore, collection, addDoc, getDocs, query, orderBy, where } 
+from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+// COLE AQUI SEU firebaseConfig
+const firebaseConfig = {
+  apiKey: "COLE_AQUI",
+  authDomain: "COLE_AQUI",
+  projectId: "COLE_AQUI",
+  storageBucket: "COLE_AQUI",
+  messagingSenderId: "COLE_AQUI",
+  appId: "COLE_AQUI"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+// ID ÚNICO DO DISPOSITIVO
+let deviceId = localStorage.getItem("deviceId");
+if (!deviceId) {
+  deviceId = crypto.randomUUID();
+  localStorage.setItem("deviceId", deviceId);
+}
+
+const perguntas = [
+  { pergunta: "2 + 2 × 3 =", opcoes: ["12","10","8","6"], correta: 2 },
+  { pergunta: "2,4,8,16,__", opcoes: ["18","24","32","20"], correta: 2 },
+  { pergunta: "1,1,2,3,5,8,__", opcoes: ["10","11","13","15"], correta: 2 }
+];
+
+let indice = 0;
+let pontos = 0;
+let tempo = 60;
+let finalizado = false;
+
+const timer = setInterval(()=>{
+  tempo--;
+  document.getElementById("tempo").innerText = tempo;
+  if(tempo <= 0) finalizar();
+},1000);
+
+function mostrarPergunta(){
+  const p = perguntas[indice];
+  document.getElementById("pergunta").innerText = p.pergunta;
+  const op = document.getElementById("opcoes");
+  op.innerHTML="";
+  p.opcoes.forEach((o,i)=>{
+    const btn = document.createElement("button");
+    btn.innerText=o;
+    btn.onclick=()=>responder(i);
+    op.appendChild(btn);
+  });
+}
+
+function responder(r){
+  if(finalizado) return;
+  if(r === perguntas[indice].correta) pontos+=10;
+  indice++;
+  if(indice<perguntas.length) mostrarPergunta();
+  else finalizar();
+}
+
+async function finalizar(){
+  if(finalizado) return;
+  finalizado=true;
+  clearInterval(timer);
+
+  const nome = document.getElementById("nome").value || "Anônimo";
+
+  const q = query(collection(db,"ranking"), where("deviceId","==",deviceId));
+  const snap = await getDocs(q);
+
+  if(snap.empty){
+    await addDoc(collection(db,"ranking"),{
+      nome:nome,
+      pontos:pontos,
+      deviceId:deviceId
+    });
+  }
+
+  document.getElementById("quiz").innerHTML=
+  `<h3>Finalizado! Pontuação: ${pontos}</h3>`;
+
+  carregarRanking();
+}
+
+async function carregarRanking(){
+  const q = query(collection(db,"ranking"), orderBy("pontos","desc"));
+  const snap = await getDocs(q);
+  const lista=document.getElementById("ranking");
+  lista.innerHTML="";
+  let count=0;
+  snap.forEach(doc=>{
+    if(count<5){
+      const d=doc.data();
+      lista.innerHTML+=`<li>${d.nome} - ${d.pontos}</li>`;
+      count++;
+    }
+  });
+}
+
+mostrarPergunta();
+carregarRanking();
+
+</script>
+</body>
+</html>
